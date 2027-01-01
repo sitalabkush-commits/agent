@@ -103,7 +103,7 @@ def handler(event, context):  # noqa: ANN001
             raise errors.AppError("not_admin")
         return _ok(_overview())
     except errors.AppError as e:
-        if e.code == "not_admin":
+        if e.detail == "not_admin":
             return {
                 "statusCode": 403,
                 "headers": {"Content-Type": "application/json", "Access-Control-Allow-Origin": "*"},
