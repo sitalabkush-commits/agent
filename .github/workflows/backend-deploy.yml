@@ -54,8 +54,7 @@ jobs:
           cd backend
           sam deploy --no-confirm-changeset --no-fail-on-empty-changeset \
             --parameter-overrides \
-            "Stage=prod" \
-            "AdminEmails=" \
+            "Stage=prod" 
             "CognitoDomainPrefix=multi-hand-agent-auth" \
             "GoogleClientId=$GOOGLE_CLIENT_ID" \
             "GoogleClientSecret=$GOOGLE_CLIENT_SECRET"
