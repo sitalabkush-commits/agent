@@ -52,9 +52,17 @@ jobs:
       - name: Deploy
         run: |
           cd backend
-          sam deploy --no-confirm-changeset --no-fail-on-empty-changeset
+          sam deploy --no-confirm-changeset --no-fail-on-empty-changeset \
+            --parameter-overrides \
+            "Stage=prod" \
+            "AdminEmails=" \
+            "CognitoDomainPrefix=multi-hand-agent-auth" \
+            "GoogleClientId=$GOOGLE_CLIENT_ID" \
+            "GoogleClientSecret=$GOOGLE_CLIENT_SECRET"
         env:
           SAM_CLI_TELEMETRY: '0'
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
 
       - name: Print stack outputs
         run: |
