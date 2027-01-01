@@ -9,11 +9,7 @@ on:
       - '.github/workflows/backend-deploy.yml'
   workflow_dispatch:
 
-# Use OIDC instead of long-lived keys for production.
-# To enable OIDC: create an IAM role trusted by token.actions.githubusercontent.com
-# and uncomment the permissions block + replace the AWS_* secret-based credentials.
 permissions:
-  id-token: write
   contents: read
 
 jobs:
@@ -25,13 +21,9 @@ jobs:
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          # Preferred (OIDC):
-          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ secrets.AWS_REGION }}
-          # Fallback (long-lived keys) — comment out the role-to-assume line above
-          # and uncomment the two lines below if you haven't set up OIDC yet.
-          # aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          # aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
