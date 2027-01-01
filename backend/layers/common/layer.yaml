@@ -1,0 +1,2 @@
+# Metadata file only. The SAM template references this directory as a LayerVersion ContentUri.
+Description: common layer with config, auth, db, secrets, crypto, money, dates, validation

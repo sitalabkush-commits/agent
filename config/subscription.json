@@ -1,0 +1,9 @@
+{
+  "trial_days": 7,
+  "product_id": "multi_hand_agent_monthly",
+  "price_inr": 99,
+  "price_currency": "INR",
+  "monthly_usage_limit_default_inr": 500,
+  "warning_threshold_pct": 80,
+  "stop_threshold_pct": 100
+}

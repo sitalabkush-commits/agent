@@ -1,0 +1,44 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# AWS SAM
+.aws-sam/
+samconfig.local.toml
+*.packaged.yaml
+
+# Node
+node_modules/
+npm-debug.log
+
+# Flutter / Android
+android/.dart_tool/
+android/.flutter-plugins
+android/.flutter-plugins-dependencies
+android/build/
+android/.gradle/
+android/android/key.properties
+android/android/*.jks
+android/android/*.keystore
+android/android/app/google-services.json
+*.aab
+*.apk
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Env
+.env
+.env.*
+
+# OS
+.DS_Store
+Thumbs.db

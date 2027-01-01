@@ -1,0 +1,72 @@
+name: backend-deploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - 'config/**'
+      - '.github/workflows/backend-deploy.yml'
+  workflow_dispatch:
+
+# Use OIDC instead of long-lived keys for production.
+# To enable OIDC: create an IAM role trusted by token.actions.githubusercontent.com
+# and uncomment the permissions block + replace the AWS_* secret-based credentials.
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          # Preferred (OIDC):
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ secrets.AWS_REGION }}
+          # Fallback (long-lived keys) — comment out the role-to-assume line above
+          # and uncomment the two lines below if you haven't set up OIDC yet.
+          # aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          # aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: |
+          cd backend
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Run tests
+        run: |
+          cd backend
+          pytest -q
+
+      - name: Install SAM CLI
+        uses: aws-actions/setup-sam@v2
+
+      - name: Build
+        run: |
+          cd backend
+          sam build --use-container
+
+      - name: Deploy
+        run: |
+          cd backend
+          sam deploy --no-confirm-changeset --no-fail-on-empty-changeset
+        env:
+          SAM_CLI_TELEMETRY: '0'
+
+      - name: Print stack outputs
+        run: |
+          aws cloudformation describe-stacks \
+            --stack-name multi-hand-agent-backend \
+            --query 'Stacks[0].Outputs' \
+            --output table

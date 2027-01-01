@@ -1,0 +1,91 @@
+name: android-release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version tag (e.g. v1.0.0)'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.0'
+          channel: stable
+          cache: true
+
+      - name: Decode keystore
+        run: |
+          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > android/android/upload-keystore.jks
+          cat > android/android/key.properties <<EOF
+          storePassword=${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          keyPassword=${{ secrets.ANDROID_KEY_PASSWORD }}
+          keyAlias=${{ secrets.ANDROID_KEY_ALIAS }}
+          storeFile=upload-keystore.jks
+          EOF
+
+      - name: Get dependencies
+        run: |
+          cd android
+          flutter pub get
+
+      - name: Build AAB (Play Store)
+        run: |
+          cd android
+          flutter build appbundle --release \
+            --dart-define=ENV=prod \
+            --dart-define=API_BASE=${{ secrets.API_BASE }} \
+            --dart-define=REGION=${{ secrets.AWS_REGION }} \
+            --dart-define=USER_POOL_ID=${{ secrets.USER_POOL_ID }} \
+            --dart-define=USER_POOL_CLIENT_ID=${{ secrets.USER_POOL_CLIENT_ID }} \
+            --dart-define=HOSTED_UI_DOMAIN=${{ secrets.HOSTED_UI_DOMAIN }}
+
+      - name: Build APK (direct install)
+        run: |
+          cd android
+          flutter build apk --release \
+            --dart-define=ENV=prod \
+            --dart-define=API_BASE=${{ secrets.API_BASE }} \
+            --dart-define=REGION=${{ secrets.AWS_REGION }} \
+            --dart-define=USER_POOL_ID=${{ secrets.USER_POOL_ID }} \
+            --dart-define=USER_POOL_CLIENT_ID=${{ secrets.USER_POOL_CLIENT_ID }} \
+            --dart-define=HOSTED_UI_DOMAIN=${{ secrets.HOSTED_UI_DOMAIN }}
+
+      - name: Upload AAB artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-release-aab
+          path: android/build/app/outputs/bundle/release/app-release.aab
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-release-apk
+          path: android/build/app/outputs/flutter-apk/app-release.apk
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            android/build/app/outputs/bundle/release/app-release.aab
+            android/build/app/outputs/flutter-apk/app-release.apk
+          generate_release_notes: true

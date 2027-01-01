@@ -1,0 +1,403 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Multi-Hand Agent backend (API GW, Lambdas, DynamoDB, S3, Cognito, EventBridge)
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 60
+    MemorySize: 512
+    Architectures: [arm64]
+    Environment:
+      Variables:
+        TABLE_NAME: !Ref DataTable
+        BUCKET_NAME: !Ref UserFilesBucket
+        REGION: !Ref AWS::Region
+        STAGE: !Ref Stage
+        ADMIN_EMAILS: !Ref AdminEmails
+        SUBSCRIPTION_CONFIG: !Ref SubscriptionConfig
+        PRICING_CONFIG: !Ref PricingConfig
+        COGNITO_USER_POOL_ID: !Ref UserPool
+        COGNITO_CLIENT_ID: !Ref UserPoolClient
+        KMS_KEY_ID: !GetAtt UserDataKey.Arn
+    Layers:
+      - !Ref CommonLayer
+
+Parameters:
+  Stage:
+    Type: String
+    Default: prod
+  AdminEmails:
+    Type: String
+    Default: ""
+    Description: Comma-separated emails allowed into admin screen
+  SubscriptionConfig:
+    Type: String
+    Default: '{"trial_days":7,"product_id":"multi_hand_agent_monthly","price_inr":99,"monthly_usage_limit_default_inr":500,"warning_threshold_pct":80,"stop_threshold_pct":100}'
+  PricingConfig:
+    Type: String
+    Default: '{"deepseek":{"model":"deepseek-chat","input_usd_per_million_tokens":0.27,"output_usd_per_million_tokens":1.10,"usd_to_inr_fixed":83.5},"google_tts":{"usd_per_million_chars":16},"whisper":{"usd_per_hour":0.04,"min_billed_seconds":10}}'
+  SttUrl:
+    Type: String
+    Default: https://api.groq.com/openai/v1/audio/transcriptions
+    Description: Any OpenAI-compatible transcription endpoint
+  SttModel:
+    Type: String
+    Default: whisper-large-v3-turbo
+  TtsVoice:
+    Type: String
+    Default: en-IN-Neural2-A
+  CognitoDomainPrefix:
+    Type: String
+    Default: multi-hand-agent-auth
+
+Resources:
+
+  # ---------- Cognito ----------
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: multi-hand-agent-users
+      UsernameAttributes: [email]
+      AutoVerifiedAttributes: [email]
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 8
+          RequireLowercase: true
+          RequireUppercase: true
+          RequireNumbers: true
+          RequireSymbols: false
+      Schema:
+        - Name: email
+          Required: true
+          Mutable: true
+      AccountRecoverySetting:
+        RecoveryMechanisms:
+          - Name: verified_email
+            Priority: 1
+
+  UserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref UserPool
+      ClientName: multi-hand-agent-app
+      GenerateSecret: false
+      ExplicitAuthFlows:
+        - ALLOW_USER_SRP_AUTH
+        - ALLOW_REFRESH_TOKEN_AUTH
+        - ALLOW_USER_PASSWORD_AUTH
+      SupportedIdentityProviders:
+        - COGNITO
+        - Google
+      CallbackURLs:
+        - myapp://callback
+        - http://localhost:3000/callback
+      LogoutURLs:
+        - myapp://logout
+      AllowedOAuthFlows:
+        - code
+      AllowedOAuthScopes:
+        - email
+        - openid
+        - profile
+      AllowedOAuthFlowsUserPoolClient: true
+
+  UserPoolDomain:
+    Type: AWS::Cognito::UserPoolDomain
+    Properties:
+      Domain: !Ref CognitoDomainPrefix
+      UserPoolId: !Ref UserPool
+
+  # ---------- DynamoDB (single table) ----------
+  DataTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: multi-hand-agent-data
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+        - { AttributeName: gsi1pk, AttributeType: S }
+        - { AttributeName: gsi1sk, AttributeType: S }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+        - { AttributeName: sk, KeyType: RANGE }
+      GlobalSecondaryIndexes:
+        - IndexName: gsi1
+          KeySchema:
+            - { AttributeName: gsi1pk, KeyType: HASH }
+            - { AttributeName: gsi1sk, KeyType: RANGE }
+          Projection: { ProjectionType: ALL }
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      SSESpecification:
+        SSEEnabled: true
+
+  # ---------- S3 ----------
+  UserFilesBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub "multi-hand-agent-files-${AWS::AccountId}-${AWS::Region}"
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireTmp
+            Status: Enabled
+            Prefix: tmp/
+            ExpirationInDays: 7
+
+  # ---------- KMS for user data envelope ----------
+  UserDataKey:
+    Type: AWS::KMS::Key
+    Properties:
+      Description: Envelope key for per-user OAuth tokens and sensitive fields
+      EnableKeyRotation: true
+      KeyPolicy:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { AWS: !Sub "arn:aws:iam::${AWS::AccountId}:root" }
+            Action: kms:*
+            Resource: "*"
+
+  # ---------- Common layer ----------
+  CommonLayer:
+    Type: AWS::Serverless::LayerVersion
+    Properties:
+      LayerName: multi-hand-agent-common
+      ContentUri: layers/common/
+      CompatibleRuntimes: [python3.12]
+      RetentionPolicy: Retain
+
+  # ---------- Lambdas ----------
+  AgentFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: functions/agent/
+      Handler: app.handler
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref DataTable }
+        - S3CrudPolicy: { BucketName: !Ref UserFilesBucket }
+        - Statement:
+            - Effect: Allow
+              Action: [secretsmanager:GetSecretValue]
+              Resource: !Sub "arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:multi-hand-agent/*"
+            - Effect: Allow
+              Action: [kms:Decrypt, kms:GenerateDataKey]
+              Resource: !GetAtt UserDataKey.Arn
+            - Effect: Allow
+              Action: [bedrock:InvokeModel]
+              Resource: "*"
+      Events:
+        AgentApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref Api
+            Path: /agent
+            Method: POST
+
+  ToolsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: functions/tools/
+      Handler: app.handler
+      Timeout: 120
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref DataTable }
+        - S3CrudPolicy: { BucketName: !Ref UserFilesBucket }
+        - Statement:
+            - Effect: Allow
+              Action: [secretsmanager:GetSecretValue]
+              Resource: !Sub "arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:multi-hand-agent/*"
+            - Effect: Allow
+              Action: [kms:Decrypt, kms:GenerateDataKey]
+              Resource: !GetAtt UserDataKey.Arn
+            - Effect: Allow
+              Action: [sns:Publish]
+              Resource: "*"
+            - Effect: Allow
+              Action: [translate:TranslateText]
+              Resource: "*"
+      Events:
+        ToolsApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref Api
+            Path: /tools/{proxy+}
+            Method: ANY
+        TelegramWebhook:
+          Type: Api
+          Properties:
+            RestApiId: !Ref Api
+            Path: /tools/webhook/telegram
+            Method: POST
+            Auth:
+              Authorizer: NONE
+        WhatsappVerify:
+          Type: Api
+          Properties:
+            RestApiId: !Ref Api
+            Path: /tools/webhook/whatsapp
+            Method: GET
+            Auth:
+              Authorizer: NONE
+        WhatsappWebhook:
+          Type: Api
+          Properties:
+            RestApiId: !Ref Api
+            Path: /tools/webhook/whatsapp
+            Method: POST
+            Auth:
+              Authorizer: NONE
+        RazorpayWebhook:
+          Type: Api
+          Properties:
+            RestApiId: !Ref Api
+            Path: /tools/webhook/razorpay
+            Method: POST
+            Auth:
+              Authorizer: NONE
+
+  VoiceFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: functions/voice/
+      Handler: app.handler
+      Timeout: 60
+      Environment:
+        Variables:
+          STT_URL: !Ref SttUrl
+          STT_MODEL: !Ref SttModel
+          TTS_VOICE: !Ref TtsVoice
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref DataTable }
+        - Statement:
+            - Effect: Allow
+              Action: [secretsmanager:GetSecretValue]
+              Resource:
+                - !Sub "arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:multi-hand-agent/stt-*"
+                - !Sub "arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:multi-hand-agent/google-tts-*"
+      Events:
+        VoiceApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref Api
+            Path: /voice/{proxy+}
+            Method: ANY
+
+  UsageFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: functions/usage/
+      Handler: app.handler
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref DataTable }
+      Events:
+        UsageApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref Api
+            Path: /usage
+            Method: GET
+
+  AccountFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: functions/account/
+      Handler: app.handler
+      Timeout: 120
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref DataTable }
+        - S3CrudPolicy: { BucketName: !Ref UserFilesBucket }
+        - Statement:
+            - Effect: Allow
+              Action:
+                - cognito-idp:AdminDeleteUser
+                - cognito-idp:AdminGetUser
+              Resource: !GetAtt UserPool.Arn
+      Events:
+        AccountApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref Api
+            Path: /account/{proxy+}
+            Method: ANY
+
+  AdminFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: functions/admin/
+      Handler: app.handler
+      Policies:
+        - DynamoDBReadPolicy: { TableName: !Ref DataTable }
+      Events:
+        AdminApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref Api
+            Path: /admin/{proxy+}
+            Method: GET
+
+  ScheduledFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: functions/scheduled/
+      Handler: app.handler
+      Timeout: 300
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref DataTable }
+        - S3CrudPolicy: { BucketName: !Ref UserFilesBucket }
+        - Statement:
+            - Effect: Allow
+              Action: [secretsmanager:GetSecretValue]
+              Resource: !Sub "arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:multi-hand-agent/*"
+            - Effect: Allow
+              Action: [kms:Decrypt, kms:GenerateDataKey]
+              Resource: !GetAtt UserDataKey.Arn
+      Events:
+        MorningRun:
+          Type: Schedule
+          Properties:
+            Schedule: cron(0 2 * * ? *)   # 07:30 IST daily
+            Name: multi-hand-agent-morning
+        EveryFiveMin:
+          Type: Schedule
+          Properties:
+            Schedule: rate(5 minutes)
+            Name: multi-hand-agent-reminders
+
+  # ---------- API Gateway ----------
+  Api:
+    Type: AWS::Serverless::Api
+    Properties:
+      StageName: !Ref Stage
+      Cors:
+        AllowOrigin: "'*'"
+        AllowHeaders: "'Content-Type,Authorization,X-Amz-Date,X-Api-Key,X-Telegram-Bot-Api-Secret-Token,X-Hub-Signature-256,X-Razorpay-Signature'"
+        AllowMethods: "'GET,POST,DELETE,OPTIONS'"
+      Auth:
+        DefaultAuthorizer: CognitoAuth
+        Authorizers:
+          CognitoAuth:
+            UserPoolArn: !GetAtt UserPool.Arn
+      # Webhook routes on ToolsFunction override the default with `Authorizer: NONE`.
+
+Outputs:
+  ApiUrl:
+    Value: !Sub "https://${Api}.execute-api.${AWS::Region}.amazonaws.com/${Stage}"
+  UserPoolId:
+    Value: !Ref UserPool
+  UserPoolClientId:
+    Value: !Ref UserPoolClient
+  UserPoolDomain:
+    Value: !Ref UserPoolDomain
+  BucketName:
+    Value: !Ref UserFilesBucket
+  TableName:
+    Value: !Ref DataTable
+  KmsKeyId:
+    Value: !GetAtt UserDataKey.Arn
