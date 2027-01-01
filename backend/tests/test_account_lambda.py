@@ -3,7 +3,9 @@ import json
 import time
 
 from common import db
-import app as account_app
+from conftest import load_app
+
+account_app = load_app("account")
 
 
 def _event(method="DELETE", path="/account/delete", user_sub="u-del", body=None):

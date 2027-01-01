@@ -1,6 +1,7 @@
 """Shared fixtures: fake DynamoDB, fake KMS, fake Secrets, fake DeepSeek."""
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import sys
@@ -35,6 +36,22 @@ os.environ.setdefault(
     '"google_tts":{"usd_per_million_chars":16},'
     '"whisper":{"usd_per_hour":0.04,"min_billed_seconds":10}}',
 )
+
+def load_app(name):
+    """Load functions/<name>/app.py under a unique module name.
+
+    Every Lambda has its own app.py, so a plain `import app` would give all
+    tests the same module.
+    """
+    mod_name = f"{name}_app"
+    if mod_name not in sys.modules:
+        spec = importlib.util.spec_from_file_location(
+            mod_name, ROOT / "functions" / name / "app.py"
+        )
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[mod_name] = module
+        spec.loader.exec_module(module)
+    return sys.modules[mod_name]
 
 
 @pytest.fixture

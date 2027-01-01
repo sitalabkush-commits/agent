@@ -6,7 +6,9 @@ import json
 
 import pytest
 
-import app as tools_app
+from conftest import load_app
+
+tools_app = load_app("tools")
 from common import db, secrets
 
 
