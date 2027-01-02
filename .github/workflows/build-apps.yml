@@ -37,6 +37,11 @@ jobs:
           android { compileOptions { coreLibraryDesugaringEnabled true } }
           dependencies { coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.0.4' }
           GRADLE
+      - name: Upgrade Kotlin
+        working-directory: build_app
+        run: |
+          sed -i -E 's/(org\.jetbrains\.kotlin\.android"\)? version ")[^"]+/\12.2.20/' android/settings.gradle*
+          grep "kotlin.android" android/settings.gradle*
       - run: flutter build apk --release $DEFINES
         working-directory: build_app
       - uses: actions/upload-artifact@v4
@@ -60,5 +65,5 @@ jobs:
         working-directory: build_app
       - uses: actions/upload-artifact@v4
         with:
-          name: windows-exe
+          name: exe
           path: build_app/build/windows/x64/runner/Release/
