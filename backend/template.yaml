@@ -25,6 +25,10 @@ Globals:
       - !Ref CommonLayer
 
 Parameters:
+  LlmProvider:
+    Type: String
+    Default: groq
+    AllowedValues: [deepseek, groq]
   Stage:
     Type: String
     Default: prod
