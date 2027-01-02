@@ -188,10 +188,12 @@ Resources:
 
   # ---------- Common layer ----------
   CommonLayer:
+    Metadata:
+      BuildMethod: python3.12
     Type: AWS::Serverless::LayerVersion
     Properties:
       LayerName: multi-hand-agent-common
-      ContentUri: layers/common/
+      ContentUri: layers/common/python/
       CompatibleRuntimes: [python3.12]
       RetentionPolicy: Retain
 
