@@ -13,12 +13,24 @@ import requests
 
 from common import config, logging_utils, secrets
 
+# LLM provider selection: "deepseek" (default) or "groq"
+LLM_PROVIDER = os.getenv("LLM_PROVIDER", "deepseek").lower()
+
+if LLM_PROVIDER == "groq":
+    _BASE_URL = "https://api.groq.com/openai/v1"
+    _MODEL = "openai/gpt-oss-120b"
+    _SECRET_NAME = "stt"
+else:
+    _BASE_URL = "https://api.deepseek.com"
+    _MODEL = config.pricing_config()["deepseek"]["model"]
+    _SECRET_NAME = "deepseek"
+
 _BASE_URL = "https://api.deepseek.com"
 _TIMEOUT = 55          # Lambda timeout is 60, leave room for tool loop overhead
 
 
 def _api_key() -> str:
-    return secrets.get_secret("deepseek")["api_key"]
+    return secrets.get_secret(_SECRET_NAME)["api_key"]
 
 
 def chat(
@@ -29,7 +41,7 @@ def chat(
     max_tokens: int = 1024,
 ) -> dict[str, Any]:
     """Call DeepSeek chat/completions. Returns the raw JSON response."""
-    model = config.pricing_config()["deepseek"]["model"]
+    model = _MODEL
     body: dict[str, Any] = {
         "model": model,
         "messages": messages,
@@ -81,7 +93,9 @@ def usage_tokens(data: dict) -> tuple[int, int]:
 
 
 def cost_inr(input_tokens: int, output_tokens: int) -> float:
-    """Compute the rupee cost of a DeepSeek call from pricing config."""
+    """Compute the rupee cost of the LLM call."""
+    if LLM_PROVIDER == "groq":
+        return 0.0
     p = config.pricing_config()["deepseek"]
     usd = (
         input_tokens / 1_000_000 * p["input_usd_per_million_tokens"]
