@@ -1,7 +1,9 @@
 """Admin Lambda requires admin email."""
 import json
 
-import app as admin_app
+from conftest import load_app
+
+admin_app = load_app("admin")
 import usage as usage_mod
 
 

@@ -29,6 +29,10 @@ class _LoginScreenState extends State<LoginScreen> {
 
 
   Future<void> _submit() async {
+    if (_email.text.trim().isEmpty || _password.text.isEmpty) {
+      setState(() => _error = 'Please enter email and password.');
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;

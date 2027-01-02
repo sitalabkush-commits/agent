@@ -11,6 +11,8 @@ import '../features/activity/activity_log_screen.dart';
 import '../features/chat/chat_home_screen.dart';
 import '../features/hands/hands_screen.dart';
 import '../features/memory/memory_files_screen.dart';
+import '../features/onboarding/disclaimer_screen.dart';
+import '../features/onboarding/login_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/usage/usage_screen.dart';
 
@@ -39,6 +41,25 @@ GoRouter buildRouter({
       return null;
     },
     routes: [
+      GoRoute(
+        path: '/disclaimer',
+        builder: (context, __) => DisclaimerScreen(
+          onAccept: () => context.go('/login'),
+          locale: localeGetter(),
+        ),
+      ),
+      GoRoute(
+        path: '/login',
+        builder: (context, __) => LoginScreen(
+          cognito: cognito,
+          locale: localeGetter(),
+          onSignedIn: () async {
+            final token = await cognito.accessToken();
+            api.setToken(token);
+            if (context.mounted) context.go('/chat');
+          },
+        ),
+      ),
       GoRoute(
         path: '/chat',
         builder: (_, __) => ChatHomeScreen(

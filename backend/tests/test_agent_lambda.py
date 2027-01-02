@@ -5,7 +5,9 @@ import json
 
 import pytest
 
-import app as agent_app
+from conftest import load_app
+
+agent_app = load_app("agent")
 
 
 def _event(user_sub="user-1", email="u@example.com", body=None):

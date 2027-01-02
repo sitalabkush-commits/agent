@@ -3,7 +3,9 @@ import json
 
 import pytest
 
-import app as usage_app
+from conftest import load_app
+
+usage_app = load_app("usage")
 from common import db
 import usage as usage_mod
 

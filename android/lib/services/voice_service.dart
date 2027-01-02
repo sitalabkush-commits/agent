@@ -12,7 +12,7 @@ import '../data/api_client.dart';
 
 /// Voice service with two engines:
 ///   - phone: on-device SpeechRecognizer + TTS (free, default)
-///   - cloud: Whisper (STT) + Google Cloud TTS, through the voice Lambda
+///   - cloud: Whisper (STT) through the voice Lambda, on-device FlutterTts for TTS
 ///
 /// Cloud cost is logged server-side on every call.
 class VoiceService {
@@ -99,21 +99,9 @@ class VoiceService {
     if (_stt.isListening) await _stt.stop();
   }
 
-  /// Speaks [text]. Falls back to the phone voice if the cloud voice fails.
+  /// Speaks [text] using the phone's default TTS.
   Future<void> speak(String text, {String locale = 'en', String engine = 'phone'}) async {
     await _silence();
-    if (engine == 'cloud') {
-      try {
-        final res = await _api.post('/voice/speak', body: {'text': text, 'locale': locale});
-        await _player.play(BytesSource(
-          base64Decode(res['audio_base64'] as String),
-          mimeType: res['content_type'] as String?,
-        ));
-        return;
-      } catch (_) {
-        // Use the phone voice below.
-      }
-    }
     await _tts.setLanguage('en-IN');
     await _tts.setSpeechRate(0.45);
     await _tts.speak(text);

@@ -40,9 +40,10 @@ jobs:
       - name: Validate SAM template
         run: |
           cd backend
-          sam validate --template template.yaml
+          sam validate --template template.yaml --region ap-south-1
 
       - name: Build SAM
         run: |
           cd backend
           sam build --use-container
+# CI trigger

@@ -5,7 +5,9 @@ from datetime import datetime, timedelta
 import pytest
 from moto import mock_aws
 
-import app as scheduled_app
+from conftest import load_app
+
+scheduled_app = load_app("scheduled")
 from common import db, dates
 
 

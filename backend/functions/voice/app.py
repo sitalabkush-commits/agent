@@ -1,16 +1,14 @@
-"""Voice Lambda — Whisper (STT) + Google Cloud Text-to-Speech (TTS).
+"""Voice Lambda — Whisper (STT).
 
 Endpoints:
   POST /voice/transcribe   body: {audio_base64, content_type, locale}
                            -> {text, cost_inr, locale}
-  POST /voice/speak        body: {text, locale}
-                           -> {audio_base64, content_type, cost_inr}
 
 The phone's built-in speech engine is the default. This Lambda is used when the
 user switches to "cloud" in Settings, or when the phone engine is unavailable.
 
-Secrets: multi-hand-agent/stt and multi-hand-agent/google-tts, each
-{"api_key": "..."}. Only the standard library is used for HTTP.
+Secrets: multi-hand-agent/stt {"api_key": "..."}.
+Only the standard library is used for HTTP.
 """
 from __future__ import annotations
 
@@ -26,11 +24,8 @@ from common import auth, config, errors, logging_utils, secrets, validation
 
 STT_URL = "https://api.groq.com/openai/v1/audio/transcriptions"
 STT_MODEL = "whisper-large-v3-turbo"
-TTS_URL = "https://texttospeech.googleapis.com/v1/text:synthesize"
-TTS_VOICE = "en-IN-Neural2-A"
 
 MAX_AUDIO_BYTES = 4 * 1024 * 1024   # stays under the Lambda request limit
-MAX_TTS_BYTES = 5000                # Google limit per request
 
 _EXT = {"audio/wav": "wav", "audio/mp4": "m4a", "audio/ogg": "ogg",
         "audio/webm": "webm", "audio/mpeg": "mp3"}
@@ -59,10 +54,6 @@ def _body(event) -> dict:
 
 def _inr(usd: float) -> float:
     return round(usd * config.pricing_config()["deepseek"]["usd_to_inr_fixed"], 6)
-
-
-def _cost_tts(chars: int) -> float:
-    return _inr(chars / 1_000_000 * config.pricing_config()["google_tts"]["usd_per_million_chars"])
 
 
 def _cost_stt(seconds: float) -> float:
@@ -118,22 +109,6 @@ def _transcribe(audio: bytes, content_type: str, locale: str) -> tuple[str, floa
     return (out.get("text") or "").strip(), seconds
 
 
-def _speak(text: str) -> bytes:
-    voice = os.environ.get("TTS_VOICE", TTS_VOICE)
-    payload = {
-        "input": {"text": text},
-        "voice": {"languageCode": "-".join(voice.split("-")[:2]), "name": voice},
-        "audioConfig": {"audioEncoding": "MP3"},
-    }
-    out = _post(TTS_URL, json.dumps(payload).encode(), {
-        "X-Goog-Api-Key": _api_key("google-tts"),
-        "Content-Type": "application/json; charset=utf-8",
-    })
-    if not out.get("audioContent"):
-        raise errors.HandFailure("empty audio from TTS")
-    return base64.b64decode(out["audioContent"])
-
-
 def handler(event, context):  # noqa: ANN001
     locale = "en"
     try:
@@ -143,39 +118,25 @@ def handler(event, context):  # noqa: ANN001
         method = (event.get("httpMethod") or "").upper()
         route = event.get("path", "").rstrip("/").rsplit("/", 1)[-1]
 
-        if method != "POST" or route not in ("transcribe", "speak"):
+        if method != "POST" or route != "transcribe":
             raise errors.NotFound("unknown voice route")
 
         usage.check_limits(ident.sub)
 
-        if route == "transcribe":
-            audio_b64 = validation.require(body, "audio_base64", kind=str)
-            content_type = body.get("content_type", "audio/wav")
-            if content_type not in _EXT:
-                raise errors.ValidationError("unsupported audio type")
-            try:
-                audio = base64.b64decode(audio_b64, validate=True)
-            except (ValueError, binascii.Error):
-                raise errors.ValidationError("audio_base64 is not valid")
-            if not audio or len(audio) > MAX_AUDIO_BYTES:
-                raise errors.ValidationError("audio is empty or too large")
-            text, seconds = _transcribe(audio, content_type, locale)
-            cost = _cost_stt(seconds)
-            usage.record_voice(ident.sub, kind="stt", seconds=seconds, cost_inr=cost)
-            return _resp(200, {"text": text, "cost_inr": cost, "locale": locale})
-
-        text = validation.require(body, "text", kind=str).strip()
-        text = text.encode()[:MAX_TTS_BYTES].decode("utf-8", errors="ignore")
-        if not text:
-            raise errors.ValidationError("text is empty")
-        audio = _speak(text)
-        cost = _cost_tts(len(text))
-        usage.record_voice(ident.sub, kind="tts", chars=len(text), cost_inr=cost)
-        return _resp(200, {
-            "audio_base64": base64.b64encode(audio).decode("ascii"),
-            "content_type": "audio/mpeg",
-            "cost_inr": cost,
-        })
+        audio_b64 = validation.require(body, "audio_base64", kind=str)
+        content_type = body.get("content_type", "audio/wav")
+        if content_type not in _EXT:
+            raise errors.ValidationError("unsupported audio type")
+        try:
+            audio = base64.b64decode(audio_b64, validate=True)
+        except (ValueError, binascii.Error):
+            raise errors.ValidationError("audio_base64 is not valid")
+        if not audio or len(audio) > MAX_AUDIO_BYTES:
+            raise errors.ValidationError("audio is empty or too large")
+        text, seconds = _transcribe(audio, content_type, locale)
+        cost = _cost_stt(seconds)
+        usage.record_voice(ident.sub, kind="stt", seconds=seconds, cost_inr=cost)
+        return _resp(200, {"text": text, "cost_inr": cost, "locale": locale})
 
     except errors.AppError as e:
         status, payload = errors.to_error(e, locale)

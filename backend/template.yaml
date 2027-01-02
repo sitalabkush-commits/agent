@@ -7,7 +7,7 @@ Globals:
     Runtime: python3.12
     Timeout: 60
     MemorySize: 512
-    Architectures: [arm64]
+    Architectures: [x86_64]
     Environment:
       Variables:
         TABLE_NAME: !Ref DataTable
@@ -20,10 +20,15 @@ Globals:
         COGNITO_USER_POOL_ID: !Ref UserPool
         COGNITO_CLIENT_ID: !Ref UserPoolClient
         KMS_KEY_ID: !GetAtt UserDataKey.Arn
+        LLM_PROVIDER: !Ref LlmProvider
     Layers:
       - !Ref CommonLayer
 
 Parameters:
+  LlmProvider:
+    Type: String
+    Default: groq
+    AllowedValues: [deepseek, groq]
   Stage:
     Type: String
     Default: prod
@@ -36,7 +41,7 @@ Parameters:
     Default: '{"trial_days":7,"product_id":"multi_hand_agent_monthly","price_inr":99,"monthly_usage_limit_default_inr":500,"warning_threshold_pct":80,"stop_threshold_pct":100}'
   PricingConfig:
     Type: String
-    Default: '{"deepseek":{"model":"deepseek-chat","input_usd_per_million_tokens":0.27,"output_usd_per_million_tokens":1.10,"usd_to_inr_fixed":83.5},"google_tts":{"usd_per_million_chars":16},"whisper":{"usd_per_hour":0.04,"min_billed_seconds":10}}'
+    Default: '{"deepseek":{"model":"deepseek-chat","input_usd_per_million_tokens":0.27,"output_usd_per_million_tokens":1.10,"usd_to_inr_fixed":83.5},"whisper":{"usd_per_hour":0.04,"min_billed_seconds":10}}'
   SttUrl:
     Type: String
     Default: https://api.groq.com/openai/v1/audio/transcriptions
@@ -44,12 +49,14 @@ Parameters:
   SttModel:
     Type: String
     Default: whisper-large-v3-turbo
-  TtsVoice:
-    Type: String
-    Default: en-IN-Neural2-A
   CognitoDomainPrefix:
     Type: String
     Default: multi-hand-agent-auth
+  GoogleClientId:
+    Type: String
+  GoogleClientSecret:
+    Type: String
+    NoEcho: true
 
 Resources:
 
@@ -76,8 +83,23 @@ Resources:
           - Name: verified_email
             Priority: 1
 
+  GoogleIdentityProvider:
+    Type: AWS::Cognito::UserPoolIdentityProvider
+    Properties:
+      UserPoolId: !Ref UserPool
+      ProviderName: Google
+      ProviderType: Google
+      ProviderDetails:
+        client_id: !Ref GoogleClientId
+        client_secret: !Ref GoogleClientSecret
+        authorize_scopes: "openid email profile"
+      AttributeMapping:
+        email: email
+        username: sub
+
   UserPoolClient:
     Type: AWS::Cognito::UserPoolClient
+    DependsOn: GoogleIdentityProvider
     Properties:
       UserPoolId: !Ref UserPool
       ClientName: multi-hand-agent-app
@@ -166,10 +188,12 @@ Resources:
 
   # ---------- Common layer ----------
   CommonLayer:
+    Metadata:
+      BuildMethod: python3.12
     Type: AWS::Serverless::LayerVersion
     Properties:
       LayerName: multi-hand-agent-common
-      ContentUri: layers/common/
+      ContentUri: layers/common/python/
       CompatibleRuntimes: [python3.12]
       RetentionPolicy: Retain
 
@@ -192,6 +216,14 @@ Resources:
             - Effect: Allow
               Action: [bedrock:InvokeModel]
               Resource: "*"
+
+            - Effect: Allow
+              Action: [secretsmanager:GetSecretValue]
+              Resource: !Sub "arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:multi-hand-agent/stt-*"
+
+            - Effect: Allow
+              Action: [secretsmanager:GetSecretValue]
+              Resource: !Sub "arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:multi-hand-agent/stt-*"
       Events:
         AgentApi:
           Type: Api
@@ -222,6 +254,10 @@ Resources:
             - Effect: Allow
               Action: [translate:TranslateText]
               Resource: "*"
+
+            - Effect: Allow
+              Action: [secretsmanager:GetSecretValue]
+              Resource: !Sub "arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:multi-hand-agent/stt-*"
       Events:
         ToolsApi:
           Type: Api
@@ -272,7 +308,6 @@ Resources:
         Variables:
           STT_URL: !Ref SttUrl
           STT_MODEL: !Ref SttModel
-          TTS_VOICE: !Ref TtsVoice
       Policies:
         - DynamoDBCrudPolicy: { TableName: !Ref DataTable }
         - Statement:
@@ -280,7 +315,6 @@ Resources:
               Action: [secretsmanager:GetSecretValue]
               Resource:
                 - !Sub "arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:multi-hand-agent/stt-*"
-                - !Sub "arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:multi-hand-agent/google-tts-*"
       Events:
         VoiceApi:
           Type: Api

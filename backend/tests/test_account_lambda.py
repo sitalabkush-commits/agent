@@ -2,8 +2,12 @@
 import json
 import time
 
+import boto3
+
 from common import db
-import app as account_app
+from conftest import load_app
+
+account_app = load_app("account")
 
 
 def _event(method="DELETE", path="/account/delete", user_sub="u-del", body=None):
@@ -15,7 +19,14 @@ def _event(method="DELETE", path="/account/delete", user_sub="u-del", body=None)
     }
 
 
-def test_delete_account_removes_data(ddb):
+def test_delete_account_removes_data(ddb, monkeypatch):
+    # Fake S3 bucket; skip the real Cognito call
+    boto3.client("s3", region_name="ap-south-1").create_bucket(
+        Bucket="test-bucket",
+        CreateBucketConfiguration={"LocationConstraint": "ap-south-1"},
+    )
+    monkeypatch.setattr(account_app, "_delete_cognito_user", lambda sub: None)
+
     # Seed
     db.put_profile("u-del", {"sub": "u-del"})
     db.put_message("u-del", "m1", {"role": "user", "content": "hi"})

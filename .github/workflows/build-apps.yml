@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 env:
-  FLUTTER_VERSION: '3.24.5'
+  FLUTTER_VERSION: '3.27.4'
   DEFINES: >-
     --dart-define=API_BASE=${{ vars.API_BASE }}
     --dart-define=USER_POOL_ID=${{ vars.USER_POOL_ID }}
@@ -32,10 +32,17 @@ jobs:
           sed -i 's/^ *package="com.example.multi_hand_agent">/>/' build_app/android/app/src/main/AndroidManifest.xml
           cd build_app/android/app
           sed -i 's/flutter.minSdkVersion/24/' build.gradle
+          sed -i 's/flutter.compileSdkVersion/36/' build.gradle
           cat >> build.gradle <<'GRADLE'
           android { compileOptions { coreLibraryDesugaringEnabled true } }
           dependencies { coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.0.4' }
           GRADLE
+      - name: Fix Android build
+        working-directory: build_app
+        run: |
+          sed -i -E 's/(org\.jetbrains\.kotlin\.android"\)? version ")[^"]+/\12.2.20/' android/settings.gradle*
+          grep "kotlin.android" android/settings.gradle*
+          printf '%s\n' '-dontwarn com.google.mlkit.vision.text.chinese.**' '-dontwarn com.google.mlkit.vision.text.devanagari.**' '-dontwarn com.google.mlkit.vision.text.japanese.**' '-dontwarn com.google.mlkit.vision.text.korean.**' >> android/app/proguard-rules.pro
       - run: flutter build apk --release $DEFINES
         working-directory: build_app
       - uses: actions/upload-artifact@v4
@@ -44,7 +51,7 @@ jobs:
           path: build_app/build/app/outputs/flutter-apk/app-release.apk
 
   exe:
-    runs-on: windows-latest
+    runs-on: windows-2022
     defaults:
       run: { shell: bash }
     steps:
@@ -59,5 +66,5 @@ jobs:
         working-directory: build_app
       - uses: actions/upload-artifact@v4
         with:
-          name: windows-exe
+          name: exe
           path: build_app/build/windows/x64/runner/Release/

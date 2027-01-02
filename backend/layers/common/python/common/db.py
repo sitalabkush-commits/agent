@@ -29,11 +29,68 @@ _resource = None
 _table = None
 
 
+def _to_ddb(value):
+    """DynamoDB rejects Python floats, so store them as Decimal."""
+    if isinstance(value, float):
+        return Decimal(str(value))
+    if isinstance(value, dict):
+        return {k: _to_ddb(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_to_ddb(v) for v in value]
+    return value
+
+
+def _from_ddb(value):
+    """Turn Decimal back into int/float so results can go through json.dumps."""
+    if isinstance(value, Decimal):
+        return int(value) if value == value.to_integral_value() else float(value)
+    if isinstance(value, dict):
+        return {k: _from_ddb(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_from_ddb(v) for v in value]
+    return value
+
+
+class _Table:
+    """boto3 Table wrapper that converts numbers on the way in and out."""
+
+    def __init__(self, table):
+        self._table = table
+
+    def __getattr__(self, name):
+        return getattr(self._table, name)
+
+    def put_item(self, **kwargs):
+        kwargs["Item"] = _to_ddb(kwargs["Item"])
+        return self._table.put_item(**kwargs)
+
+    def update_item(self, **kwargs):
+        if "ExpressionAttributeValues" in kwargs:
+            kwargs["ExpressionAttributeValues"] = _to_ddb(kwargs["ExpressionAttributeValues"])
+        return self._table.update_item(**kwargs)
+
+    def get_item(self, **kwargs):
+        r = self._table.get_item(**kwargs)
+        if "Item" in r:
+            r["Item"] = _from_ddb(r["Item"])
+        return r
+
+    def query(self, **kwargs):
+        r = self._table.query(**kwargs)
+        r["Items"] = _from_ddb(r.get("Items", []))
+        return r
+
+    def scan(self, **kwargs):
+        r = self._table.scan(**kwargs)
+        r["Items"] = _from_ddb(r.get("Items", []))
+        return r
+
+
 def _tbl():
     global _resource, _table
     if _table is None:
         _resource = boto3.resource("dynamodb", region_name=config.region())
-        _table = _resource.Table(config.table_name())
+        _table = _Table(_resource.Table(config.table_name()))
     return _table
 
 
