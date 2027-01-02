@@ -2,6 +2,8 @@
 import base64
 import json
 
+import pytest
+
 import importlib.util
 from pathlib import Path
 
