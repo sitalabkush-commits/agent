@@ -63,5 +63,3 @@ flutter:
   assets:
     - lib/l10n/en.json
 
-dependency_overrides:
-  record_android: 1.4.4

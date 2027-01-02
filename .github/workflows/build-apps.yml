@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 env:
-  FLUTTER_VERSION: '3.24.5'
+  FLUTTER_VERSION: '3.27.4'
   DEFINES: >-
     --dart-define=API_BASE=${{ vars.API_BASE }}
     --dart-define=USER_POOL_ID=${{ vars.USER_POOL_ID }}
