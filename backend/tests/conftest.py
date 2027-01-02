@@ -33,7 +33,6 @@ os.environ.setdefault(
     "PRICING_CONFIG",
     '{"deepseek":{"model":"deepseek-chat","input_usd_per_million_tokens":0.27,'
     '"output_usd_per_million_tokens":1.10,"usd_to_inr_fixed":83.5},'
-    '"google_tts":{"usd_per_million_chars":16},'
     '"whisper":{"usd_per_hour":0.04,"min_billed_seconds":10}}',
 )
 

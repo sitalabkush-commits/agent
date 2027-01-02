@@ -36,7 +36,7 @@ Parameters:
     Default: '{"trial_days":7,"product_id":"multi_hand_agent_monthly","price_inr":99,"monthly_usage_limit_default_inr":500,"warning_threshold_pct":80,"stop_threshold_pct":100}'
   PricingConfig:
     Type: String
-    Default: '{"deepseek":{"model":"deepseek-chat","input_usd_per_million_tokens":0.27,"output_usd_per_million_tokens":1.10,"usd_to_inr_fixed":83.5},"google_tts":{"usd_per_million_chars":16},"whisper":{"usd_per_hour":0.04,"min_billed_seconds":10}}'
+    Default: '{"deepseek":{"model":"deepseek-chat","input_usd_per_million_tokens":0.27,"output_usd_per_million_tokens":1.10,"usd_to_inr_fixed":83.5},"whisper":{"usd_per_hour":0.04,"min_billed_seconds":10}}'
   SttUrl:
     Type: String
     Default: https://api.groq.com/openai/v1/audio/transcriptions
@@ -44,9 +44,6 @@ Parameters:
   SttModel:
     Type: String
     Default: whisper-large-v3-turbo
-  TtsVoice:
-    Type: String
-    Default: en-IN-Neural2-A
   CognitoDomainPrefix:
     Type: String
     Default: multi-hand-agent-auth
@@ -292,7 +289,6 @@ Resources:
         Variables:
           STT_URL: !Ref SttUrl
           STT_MODEL: !Ref SttModel
-          TTS_VOICE: !Ref TtsVoice
       Policies:
         - DynamoDBCrudPolicy: { TableName: !Ref DataTable }
         - Statement:
@@ -300,7 +296,6 @@ Resources:
               Action: [secretsmanager:GetSecretValue]
               Resource:
                 - !Sub "arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:multi-hand-agent/stt-*"
-                - !Sub "arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:multi-hand-agent/google-tts-*"
       Events:
         VoiceApi:
           Type: Api

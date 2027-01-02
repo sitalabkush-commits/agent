@@ -13,8 +13,8 @@
 ▼                      ▼                      ▼
 ┌──────────────┐      ┌──────────────┐      ┌──────────────┐
 │ agent Lambda │      │ tools Lambda │      │ voice Lambda │
-│ (tool-call   │      │ (hand router)│      │ Whisper +    │
-│  loop + LLM) │      └──────┬───────┘      │ Google TTS   │
+│ (tool-call   │      │ (hand router)│      │ Whisper (STT)│
+│  loop + LLM) │      └──────┬───────┘      │              │
 └──────┬───────┘             │              └──────┬───────┘
 │                     │                     │
 ▼                     ▼                     ▼
@@ -64,8 +64,8 @@ Cost uses `config/pricing.json` — one place to change rates.
 
 ## Voice
 
-- Default: on-device speech (Android `SpeechRecognizer`), ML Kit for OCR.
-- Fallback: `/voice/transcribe` (uploads audio bytes → Whisper → returns text) and `/voice/speak` (Google Cloud TTS → returns mp3 bytes).
+- Default: on-device speech (Android `SpeechRecognizer`), ML Kit for OCR. Speech output is on-device TTS (`FlutterTts`).
+- Fallback: `/voice/transcribe` (uploads audio bytes → Whisper → returns text).
 - Cloud usage is logged with the same usage mechanism (separate cost rows, same limit).
 
 ## Proactive mode

@@ -12,7 +12,7 @@ import '../data/api_client.dart';
 
 /// Voice service with two engines:
 ///   - phone: on-device SpeechRecognizer + TTS (free, default)
-///   - cloud: Whisper (STT) + Google Cloud TTS, through the voice Lambda
+///   - cloud: Whisper (STT) through the voice Lambda, on-device FlutterTts for TTS
 ///
 /// Cloud cost is logged server-side on every call.
 class VoiceService {

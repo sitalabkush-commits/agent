@@ -21,7 +21,6 @@ create notion     '{"token":"REPLACE"}'
 create weather    '{"api_key":"REPLACE"}'
 create websearch  '{"api_key":"REPLACE"}'
 create stt        '{"api_key":"REPLACE"}'
-create google-tts '{"api_key":"REPLACE"}'
 create prices     '{"alphavantage_key":"REPLACE","finnhub_key":"REPLACE"}'
 
 echo "Done. Edit each secret in the console with real values."

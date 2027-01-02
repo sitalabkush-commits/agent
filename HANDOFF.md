@@ -4,13 +4,13 @@
 - `backend/`: AWS SAM, Python Lambda। `android/`: Flutter অ্যাপ। DeepSeek + অনেক tool।
 
 ## এই দফায় যা হয়েছে
-- Cloud voice: Transcribe/Polly বাদ। STT = Whisper (`whisper-large-v3-turbo`, Groq), TTS = Google Cloud (`en-IN-Neural2-A`)।
+- Cloud voice: Transcribe/Polly বাদ। STT = Whisper (`whisper-large-v3-turbo`, Groq), TTS = on-device (FlutterTts)।
 - অ্যাপে cloud রেকর্ডিং ও প্লেব্যাক, ভয়েসে প্রশ্ন করলে উত্তর পড়ে শোনায়।
 - বাগ ঠিক: secret লোড, DynamoDB float ও `tool_costs`, `usage.py` layer-এ সরানো, অ্যাপ চালুর সময় `_router` crash, Cognito sign-up কল।
 - নতুন workflow: `.github/workflows/build-apps.yml` (APK ও Windows EXE)।
 
 ## চালু করা
-1. Secrets Manager: `multi-hand-agent/deepseek`, `stt`, `google-tts` (বাকি hand-এর জন্য README দেখুন)।
+1. Secrets Manager: `multi-hand-agent/deepseek`, `stt` (বাকি hand-এর জন্য README দেখুন)।
 2. `cd backend && sam build --use-container && sam deploy --guided`
 3. GitHub repo-র root-এ এই ফোল্ডারের ভেতরের সবকিছু push করুন (`.github` সহ)।
 4. Settings > Secrets and variables > Actions > Variables: `API_BASE`, `USER_POOL_ID`, `USER_POOL_CLIENT_ID`, `HOSTED_UI_DOMAIN`।

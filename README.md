@@ -10,7 +10,7 @@ Built for small shopkeepers, tutors and coaching centres in India. Android app i
 
 ## 1. What's in the box
 
-- **Backend** — AWS SAM. API Gateway, Python Lambdas, DynamoDB (single-table per user partition), S3 (user files), Cognito (auth), Secrets Manager (DeepSeek key, OAuth creds, Razorpay, WhatsApp, Telegram), EventBridge (proactive + reminders), Whisper + Google Cloud Text-to-Speech (cloud voice).
+- **Backend** — AWS SAM. API Gateway, Python Lambdas, DynamoDB (single-table per user partition), S3 (user files), Cognito (auth), Secrets Manager (DeepSeek key, OAuth creds, Razorpay, WhatsApp, Telegram), EventBridge (proactive + reminders), Whisper (cloud voice STT).
 - **Android app** — Flutter. Dark/light theme, one accent colour, English, on-device ML Kit OCR + speech engine with cloud fallback, Google Play Billing, confirmation sheet for every risky action.
 - **Hands** — 21 tool modules (Groups 1–4) plus calculator, GST helper, reports engine. All pure Python, fully unit tested.
 - **Advanced** — Memory per user, RAG box over user files (private), proactive morning checks, multi-step workflows with step-by-step progress and a Stop button, two voice engines (phone default, cloud fallback).
@@ -44,18 +44,16 @@ aws secretsmanager create-secret \
 
 The backend reads this secret at cold start and caches it in memory. The app never sees it.
 
-### Cloud voice (Whisper + Google Cloud TTS)
+### Cloud voice (Whisper STT)
 
 1. STT: create a key at console.groq.com. It runs Whisper `whisper-large-v3-turbo`.
-2. TTS: in Google Cloud, enable **Cloud Text-to-Speech API** (billing must be on), create an API key and restrict it to that API.
-3. Store both:
+2. Store secret:
 
 ```bash
 aws secretsmanager create-secret --name multi-hand-agent/stt --secret-string '{"api_key":"..."}'
-aws secretsmanager create-secret --name multi-hand-agent/google-tts --secret-string '{"api_key":"..."}'
 ```
 
-The template parameters `SttUrl`, `SttModel` and `TtsVoice` change the provider or voice. If you change the STT model or voice tier, update the prices in `PricingConfig` too.
+Speech output uses the device's built-in text-to-speech. The template parameters `SttUrl` and `SttModel` change the STT provider or model. If you change the STT model, update the prices in `PricingConfig` too.
 
 2.3 Cognito
 

@@ -21,7 +21,7 @@ os.environ.setdefault("COGNITO_USER_POOL_ID", "local")
 os.environ.setdefault("COGNITO_CLIENT_ID", "local")
 os.environ.setdefault("ADMIN_EMAILS", "")
 os.environ.setdefault("SUBSCRIPTION_CONFIG", '{"trial_days":7,"product_id":"x","price_inr":99,"monthly_usage_limit_default_inr":500,"warning_threshold_pct":80,"stop_threshold_pct":100}')
-os.environ.setdefault("PRICING_CONFIG", '{"deepseek":{"model":"deepseek-chat","input_usd_per_million_tokens":0.27,"output_usd_per_million_tokens":1.10,"usd_to_inr_fixed":83.5},"google_tts":{"usd_per_million_chars":16},"whisper":{"usd_per_hour":0.04,"min_billed_seconds":10}}')
+os.environ.setdefault("PRICING_CONFIG", '{"deepseek":{"model":"deepseek-chat","input_usd_per_million_tokens":0.27,"output_usd_per_million_tokens":1.10,"usd_to_inr_fixed":83.5},"whisper":{"usd_per_hour":0.04,"min_billed_seconds":10}}')
 
 
 def main():
