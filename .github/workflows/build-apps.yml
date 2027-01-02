@@ -37,11 +37,12 @@ jobs:
           android { compileOptions { coreLibraryDesugaringEnabled true } }
           dependencies { coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.0.4' }
           GRADLE
-      - name: Upgrade Kotlin
+      - name: Fix Android build
         working-directory: build_app
         run: |
           sed -i -E 's/(org\.jetbrains\.kotlin\.android"\)? version ")[^"]+/\12.2.20/' android/settings.gradle*
           grep "kotlin.android" android/settings.gradle*
+          printf '%s\n' '-dontwarn com.google.mlkit.vision.text.chinese.**' '-dontwarn com.google.mlkit.vision.text.devanagari.**' '-dontwarn com.google.mlkit.vision.text.japanese.**' '-dontwarn com.google.mlkit.vision.text.korean.**' >> android/app/proguard-rules.pro
       - run: flutter build apk --release $DEFINES
         working-directory: build_app
       - uses: actions/upload-artifact@v4
