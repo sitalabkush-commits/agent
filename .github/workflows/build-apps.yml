@@ -32,6 +32,7 @@ jobs:
           sed -i 's/^ *package="com.example.multi_hand_agent">/>/' build_app/android/app/src/main/AndroidManifest.xml
           cd build_app/android/app
           sed -i 's/flutter.minSdkVersion/24/' build.gradle
+          sed -i 's/flutter.compileSdkVersion/36/' build.gradle
           cat >> build.gradle <<'GRADLE'
           android { compileOptions { coreLibraryDesugaringEnabled true } }
           dependencies { coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.0.4' }
@@ -44,7 +45,7 @@ jobs:
           path: build_app/build/app/outputs/flutter-apk/app-release.apk
 
   exe:
-    runs-on: windows-latest
+    runs-on: windows-2022
     defaults:
       run: { shell: bash }
     steps:
